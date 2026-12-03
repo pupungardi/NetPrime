@@ -1,11 +1,12 @@
 import { HapticTab } from "@/components/HapticTab";
 import TabBarBackground from "@/components/ui/TabBarBackground";
-import { useTheme } from "@/constants/theme";
+import { useTheme, useThemeScheme } from "@/constants/theme";
+import { useT } from "@/utils/i18n";
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import type { ComponentProps } from "react";
 import { StatusBar } from "expo-status-bar";
-import { Platform, StyleSheet, useColorScheme } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 export const unstable_settings = {
@@ -24,11 +25,12 @@ function tabIcon(active: IconName, inactive: IconName) {
 }
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
   const theme = useTheme();
+  const t = useT();
+  const scheme = useThemeScheme();
   return (
     <GestureHandlerRootView>
-      <StatusBar style={colorScheme === "light" ? "dark" : "light"} translucent />
+      <StatusBar style={scheme === "light" ? "dark" : "light"} translucent />
       <Tabs
         screenOptions={{
           tabBarActiveTintColor: theme.text,
@@ -53,15 +55,15 @@ export default function RootLayout() {
       >
         <Tabs.Screen
           name="index"
-          options={{ title: "Home", tabBarIcon: tabIcon("home", "home-outline") }}
+          options={{ title: t("tabs.home"), tabBarIcon: tabIcon("home", "home-outline") }}
         />
         <Tabs.Screen
           name="search"
-          options={{ title: "Search", tabBarIcon: tabIcon("search", "search-outline") }}
+          options={{ title: t("tabs.search"), tabBarIcon: tabIcon("search", "search-outline") }}
         />
         <Tabs.Screen
           name="more"
-          options={{ title: "More", tabBarIcon: tabIcon("person-circle", "person-circle-outline") }}
+          options={{ title: t("tabs.more"), tabBarIcon: tabIcon("person-circle", "person-circle-outline") }}
         />
       </Tabs>
     </GestureHandlerRootView>

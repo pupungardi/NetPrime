@@ -2,10 +2,10 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import React, { useEffect, useState } from "react";
-import { Linking, Modal, ScrollView, useColorScheme, View } from "react-native";
+import { Alert, Linking, Modal, ScrollView, View } from "react-native";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/ui/Button";
-import { artwork, radius, spacing, useTheme } from "@/constants/theme";
+import { artwork, radius, spacing, useTheme, useThemeScheme } from "@/constants/theme";
 import { MovieContextProvider } from "./../contexts/movieContext";
 import appJson from "../app.json";
 import {
@@ -14,23 +14,32 @@ import {
   GITHUB_OWNER,
   GITHUB_REPO,
 } from "../utils/checkGithubRelease";
+import { downloadAndInstallApk } from "../utils/appUpdate";
+import { useT } from "../utils/i18n";
 import { syncWithTmdb } from "../utils/tmdbSync";
+
 export const unstable_settings = {
   initialRouteName: "index",
   // Only include these as tabs
 };
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
   const theme = useTheme();
+  const scheme = useThemeScheme();
+  const t = useT();
   const [modalVisible, setModalVisible] = useState(false);
   const [releaseUrl, setReleaseUrl] = useState<string | undefined>(undefined);
+  const [apkUrl, setApkUrl] = useState<string | undefined>(undefined);
   const [latestVersion, setLatestVersion] = useState<string | undefined>(
     undefined,
   );
   const [releaseNotes, setReleaseNotes] = useState("");
+  const [updating, setUpdating] = useState(false);
+  const [progress, setProgress] = useState(0);
 
-  SystemUI.setBackgroundColorAsync(theme.background);
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(theme.background);
+  }, [theme.background]);
 
   // Send changes made offline and pull edits from the TMDB website (no-op when signed out)
   useEffect(() => {
@@ -47,6 +56,7 @@ export default function RootLayout() {
         if (res.isNewer) {
           setLatestVersion(res.latestVersion);
           setReleaseUrl(res.htmlUrl);
+          setApkUrl(res.apkUrl);
           setReleaseNotes(formatReleaseNotes(res.body));
           setModalVisible(true);
         }
@@ -60,12 +70,36 @@ export default function RootLayout() {
     };
   }, []);
 
+  async function handleUpdate() {
+    if (!apkUrl) {
+      if (releaseUrl) await Linking.openURL(releaseUrl);
+      return;
+    }
+    setUpdating(true);
+    setProgress(0);
+    try {
+      await downloadAndInstallApk(apkUrl, (ratio) => setProgress(ratio));
+      setModalVisible(false);
+    } catch {
+      Alert.alert(
+        t("update.failed"),
+        t("update.failedBody"),
+        [
+          {
+            text: t("update.openRelease"),
+            onPress: () => releaseUrl && Linking.openURL(releaseUrl),
+          },
+          { text: t("common.close"), style: "cancel" },
+        ],
+      );
+    } finally {
+      setUpdating(false);
+    }
+  }
+
   return (
     <MovieContextProvider>
-      <StatusBar
-        style={colorScheme === "light" ? "dark" : "light"}
-        translucent
-      />
+      <StatusBar style={scheme === "light" ? "dark" : "light"} translucent />
       <Stack screenOptions={{ headerShown: false }} />
 
       <Modal
@@ -92,9 +126,11 @@ export default function RootLayout() {
             }}
           >
             <View style={{ gap: spacing.xs }}>
-              <ThemedText variant="title">Update available</ThemedText>
+              <ThemedText variant="title">{t("update.title")}</ThemedText>
               <ThemedText variant="callout" tone="secondary">
-                {latestVersion ? `Version ${latestVersion}` : "A new release is available."}
+                {latestVersion
+                  ? t("update.version", { version: latestVersion })
+                  : t("update.title")}
               </ThemedText>
             </View>
             {releaseNotes ? (
@@ -104,15 +140,25 @@ export default function RootLayout() {
                 </ThemedText>
               </ScrollView>
             ) : null}
+            {updating ? (
+              <ThemedText variant="callout" tone="secondary">
+                {progress > 0
+                  ? t("update.downloading", { percent: Math.round(progress * 100) })
+                  : t("update.installing")}
+              </ThemedText>
+            ) : null}
             <View style={{ gap: spacing.sm }}>
               <Button
-                title="Open release"
+                title={t("update.now")}
                 icon="system-update"
-                onPress={() => {
-                  if (releaseUrl) Linking.openURL(releaseUrl);
-                }}
+                onPress={handleUpdate}
+                loading={updating}
               />
-              <Button title="Not now" variant="ghost" onPress={() => setModalVisible(false)} />
+              <Button
+                title={t("common.close")}
+                variant="ghost"
+                onPress={() => setModalVisible(false)}
+              />
             </View>
           </View>
         </View>

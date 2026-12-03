@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/Button";
 import { ListGroup, ListRow } from "@/components/ui/List";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { artwork, radius, spacing, useTheme } from "@/constants/theme";
+import { useAppearance } from "@/utils/appearance";
+import { useT } from "@/utils/i18n";
 import {
   checkGithubRelease,
   formatReleaseNotes,
@@ -32,6 +34,8 @@ export default function MoreScreen() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const region = useRegion();
   const countryName = useCountryName(region);
+  const t = useT();
+  const { accentId } = useAppearance();
 
   useFocusEffect(
     useCallback(() => {
@@ -107,26 +111,26 @@ export default function MoreScreen() {
   }
 
   async function handleClearCache() {
-    Alert.alert("Clear cache", "Clear app cache and history?", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("more.clearCache"), t("more.clearCacheBody"), [
+      { text: t("common.cancel"), style: "cancel" },
       {
-        text: "OK",
+        text: t("common.ok"),
         onPress: async () => {
           await clearAppCache();
-          Alert.alert("Done", "Cache cleared.");
+          Alert.alert(t("common.done"), t("more.cacheCleared"));
         },
       },
     ]);
   }
 
   async function handleClearHistory() {
-    Alert.alert("Clear watch history", "Remove all watch history?", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("more.clearHistory"), t("more.clearHistoryBody"), [
+      { text: t("common.cancel"), style: "cancel" },
       {
-        text: "OK",
+        text: t("common.ok"),
         onPress: async () => {
           await clearWatchHistory();
-          Alert.alert("Done", "History cleared.");
+          Alert.alert(t("common.done"), t("more.historyCleared"));
         },
       },
     ]);
@@ -140,68 +144,89 @@ export default function MoreScreen() {
     if (res.isNewer) {
       const releasePage = res.htmlUrl;
       const notes = formatReleaseNotes(res.body, 600);
-      Alert.alert("Update available", `Latest: ${res.latestVersion}${notes ? `\n\n${notes}` : ""}`, [
-        {
-          text: "Open",
-          onPress: () => releasePage && Linking.openURL(releasePage),
-        },
-        { text: "OK", style: "cancel" },
-      ]);
+      Alert.alert(
+        t("update.title"),
+        `${t("update.version", { version: res.latestVersion ?? "" })}${notes ? `\n\n${notes}` : ""}`,
+        [
+          {
+            text: t("update.openRelease"),
+            onPress: () => releasePage && Linking.openURL(releasePage),
+          },
+          { text: t("common.ok"), style: "cancel" },
+        ],
+      );
     } else {
-      Alert.alert("Up to date", `Current: ${current}`);
+      Alert.alert(t("update.upToDate"), t("update.current", { version: current }));
     }
   }
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: theme.background }}>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }}>
-        <ScreenHeader tab title="More" />
+        <ScreenHeader tab title={t("more.title")} />
         <View style={{ paddingHorizontal: spacing.lg }}>
-          <ListGroup title="Library">
-            <ListRow icon="bookmarks" label="My List" onPress={() => router.push("/watchlist")} />
-            <ListRow icon="history" label="Watch history" onPress={() => router.push("/watchHistory")} />
+          <ListGroup title={t("more.library")}>
+            <ListRow icon="bookmarks" label={t("more.myList")} onPress={() => router.push("/watchlist")} />
+            <ListRow icon="history" label={t("more.history")} onPress={() => router.push("/watchHistory")} />
           </ListGroup>
 
-          <ListGroup title="Preferences">
+          <ListGroup title={t("more.preferences")}>
+            <ListRow
+              icon="palette"
+              label={t("more.appearance")}
+              value={`${t(`theme.${accentId}`)}`}
+              onPress={() => router.push("/appearance")}
+            />
             <ListRow
               icon="public"
-              label="Region"
+              label={t("more.region")}
               value={`${flagEmoji(region)} ${countryName}`}
               onPress={() => setRegionOpen(true)}
             />
           </ListGroup>
 
-          <ListGroup title="TMDB sync · optional">
+          <ListGroup title={t("more.tmdbSection")}>
             <ListRow
               icon={tmdbUser ? "cloud-done" : "cloud-sync"}
-              label={tmdbBusy ? "Syncing…" : tmdbUser ? "Connected" : "Connect TMDB account"}
+              label={
+                tmdbBusy
+                  ? t("more.tmdbSyncing")
+                  : tmdbUser
+                    ? t("more.tmdbConnected")
+                    : t("more.tmdbConnect")
+              }
               value={tmdbUser ?? undefined}
               onPress={handleTmdbSync}
               disabled={tmdbBusy}
             />
           </ListGroup>
 
-          <ListGroup title="Storage">
-            <ListRow icon="cleaning-services" label="Clear cache" onPress={handleClearCache} accessory="none" />
+          <ListGroup title={t("more.storage")}>
+            <ListRow
+              icon="cleaning-services"
+              label={t("more.clearCache")}
+              onPress={handleClearCache}
+              accessory="none"
+            />
             <ListRow
               icon="delete-outline"
-              label="Clear watch history"
+              label={t("more.clearHistory")}
               onPress={handleClearHistory}
               destructive
               accessory="none"
             />
           </ListGroup>
 
-          <ListGroup title="About">
+          <ListGroup title={t("more.about")}>
             <ListRow
               icon="info-outline"
-              label="About NetPrime"
+              label={t("more.aboutApp")}
               value={`v${appJson.expo?.version}`}
               onPress={() => setAboutVisible(true)}
             />
             <ListRow
               icon="star-outline"
-              label="Star this project"
+              label={t("more.star")}
               accessory="external"
               onPress={() => Linking.openURL(GITHUB_URL)}
             />
@@ -239,12 +264,12 @@ export default function MoreScreen() {
             <View style={{ gap: spacing.xs }}>
               <ThemedText variant="title">NetPrime</ThemedText>
               <ThemedText variant="callout" tone="secondary">
-                Version {appJson.expo?.version}
+                {t("more.version", { version: appJson.expo?.version ?? "" })}
               </ThemedText>
             </View>
             <View style={{ gap: spacing.sm }}>
               <Button
-                title="Check for update"
+                title={t("update.check")}
                 icon="system-update"
                 onPress={handleCheckUpdate}
                 loading={checkingUpdate}
@@ -255,7 +280,7 @@ export default function MoreScreen() {
                 icon="code"
                 onPress={() => Linking.openURL(GITHUB_URL)}
               />
-              <Button title="Close" variant="ghost" onPress={() => setAboutVisible(false)} />
+              <Button title={t("common.close")} variant="ghost" onPress={() => setAboutVisible(false)} />
             </View>
           </Pressable>
         </Pressable>

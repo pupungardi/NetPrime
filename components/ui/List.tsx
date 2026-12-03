@@ -45,18 +45,22 @@ export function ListGroup({ title, children }: { title?: string; children: React
 export function ListRow({
   icon,
   label,
+  subtitle,
   value,
   onPress,
   destructive,
   disabled,
+  trailing,
   accessory = "chevron",
 }: {
-  icon: IconName;
+  icon?: IconName;
   label: string;
+  subtitle?: string;
   value?: string;
   onPress?: () => void;
   destructive?: boolean;
   disabled?: boolean;
+  trailing?: React.ReactNode;
   accessory?: "chevron" | "external" | "none";
 }) {
   const theme = useTheme();
@@ -72,20 +76,35 @@ export function ListRow({
         alignItems: "center",
         gap: spacing.md,
         minHeight: 52,
+        paddingVertical: subtitle ? spacing.md : 0,
         paddingHorizontal: spacing.lg,
         backgroundColor: pressed ? theme.surfaceRaised : "transparent",
         opacity: disabled ? 0.5 : 1,
       })}
     >
-      <MaterialIcons name={icon} size={22} color={destructive ? theme.danger : theme.textSecondary} />
-      <ThemedText variant="body" numberOfLines={1} style={{ flex: 1, color: tint }}>
-        {label}
-      </ThemedText>
+      {icon ? (
+        <MaterialIcons
+          name={icon}
+          size={22}
+          color={destructive ? theme.danger : theme.textSecondary}
+        />
+      ) : null}
+      <View style={{ flex: 1, gap: 2 }}>
+        <ThemedText variant="body" numberOfLines={1} style={{ color: tint }}>
+          {label}
+        </ThemedText>
+        {subtitle ? (
+          <ThemedText variant="callout" tone="secondary">
+            {subtitle}
+          </ThemedText>
+        ) : null}
+      </View>
       {value ? (
         <ThemedText variant="callout" tone="secondary" numberOfLines={1} style={{ maxWidth: "45%" }}>
           {value}
         </ThemedText>
       ) : null}
+      {trailing}
       {accessory !== "none" && (
         <MaterialIcons
           name={accessory === "external" ? "open-in-new" : "chevron-right"}

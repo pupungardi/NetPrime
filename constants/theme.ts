@@ -1,3 +1,5 @@
+import { useAppearance, readableOn } from "@/utils/appearance";
+import { useMemo } from "react";
 import { TextStyle, useColorScheme } from "react-native";
 import { Colors } from "./Colors";
 
@@ -7,9 +9,31 @@ import { Colors } from "./Colors";
 export { Colors };
 export type ThemeColors = typeof Colors.dark;
 
-/** Current palette; re-renders on light/dark changes. */
+// AMOLED mode: pure black background and darker raised surfaces than the
+// regular dark palette, so OLED pixels stay off.
+const amoledColors: ThemeColors = {
+  ...Colors.dark,
+  background: "#000000",
+  surface: "#000000",
+  surfaceRaised: "#141414",
+  separator: "#1E1E1E",
+};
+
+/** Current palette; re-renders on light/dark, accent and AMOLED changes. */
 export function useTheme(): ThemeColors {
-  return Colors[useColorScheme() === "light" ? "light" : "dark"];
+  const scheme = useColorScheme() === "light" ? "light" : "dark";
+  const { accentColor, amoled } = useAppearance();
+  return useMemo(() => {
+    const base = amoled ? amoledColors : Colors[scheme];
+    return { ...base, accent: accentColor, onAccent: readableOn(accentColor) };
+  }, [scheme, accentColor, amoled]);
+}
+
+/** Effective light/dark, taking AMOLED mode into account. */
+export function useThemeScheme(): "light" | "dark" {
+  const scheme = useColorScheme() === "light" ? "light" : "dark";
+  const { amoled } = useAppearance();
+  return amoled ? "dark" : scheme;
 }
 
 // Fixed colors for things drawn on top of artwork or behind dialogs. They don't
