@@ -92,8 +92,8 @@ android {
         applicationId 'com.cody669.Uott'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 4
-        versionName "3.1.0"
+        versionCode 5
+        versionName "3.2.0"
     }
     signingConfigs {
         debug {

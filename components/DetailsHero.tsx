@@ -2,9 +2,11 @@ import { ThemedText } from "@/components/ThemedText";
 import { IconButton } from "@/components/ui/IconButton";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { radius, spacing, useTheme } from "@/constants/theme";
+import { useLayout } from "@/utils/layout";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import React from "react";
 import { Dimensions, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,22 +24,30 @@ export default function DetailsHero({
   title,
   meta,
   genres,
+  trailerKey,
 }: {
   backdropPath?: string | null;
   posterPath?: string | null;
   title: string;
   meta: (string | null | undefined | false)[];
   genres?: string;
+  trailerKey?: string;
 }) {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { detailBackground, heroTrailer } = useLayout();
   // Portrait poster fills a tall hero better than a stretched landscape still
-  const uri = posterPath
-    ? `https://image.tmdb.org/t/p/w780${posterPath}`
-    : backdropPath
-      ? `https://image.tmdb.org/t/p/w780${backdropPath}`
-      : null;
+  const preferred = detailBackground === "backdrop" ? backdropPath : posterPath;
+  const fallback = detailBackground === "backdrop" ? posterPath : backdropPath;
+  const uri =
+    detailBackground === "solid"
+      ? null
+      : preferred
+        ? `https://image.tmdb.org/t/p/w780${preferred}`
+        : fallback
+          ? `https://image.tmdb.org/t/p/w780${fallback}`
+          : null;
 
   return (
     <View style={{ height: HERO_HEIGHT, backgroundColor: theme.surface }}>
@@ -62,6 +72,19 @@ export default function DetailsHero({
         accessibilityLabel="Back"
         style={{ position: "absolute", top: insets.top + spacing.sm, left: spacing.lg }}
       />
+      {heroTrailer && trailerKey ? (
+        <IconButton
+          icon="smart-display"
+          overlay
+          onPress={() =>
+            WebBrowser.openBrowserAsync(
+              `https://www.youtube.com/watch?v=${encodeURIComponent(trailerKey)}`,
+            )
+          }
+          accessibilityLabel="Watch trailer"
+          style={{ position: "absolute", top: insets.top + spacing.sm, right: spacing.lg }}
+        />
+      ) : null}
       <View
         style={{
           position: "absolute",

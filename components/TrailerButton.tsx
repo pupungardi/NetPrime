@@ -20,6 +20,11 @@ function pickTrailer(videos?: Video[]): Video | undefined {
   );
 }
 
+/** YouTube key of the best trailer in a TMDB videos list, if any. */
+export function trailerKey(videos?: Video[]): string | undefined {
+  return pickTrailer(videos)?.key;
+}
+
 /** Renders nothing when TMDB has no YouTube trailer for the title. */
 export default function TrailerButton({
   videos,

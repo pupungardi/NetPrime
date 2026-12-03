@@ -5,6 +5,8 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Poster, PosterGridPlaceholder } from "@/components/ui/Poster";
 import { radius, spacing, useTheme } from "@/constants/theme";
 import { Movie, useMovieContext } from "@/contexts/movieContext";
+import { useT } from "@/utils/i18n";
+import { useLayout } from "@/utils/layout";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
@@ -31,6 +33,8 @@ const PopularList: React.FC<PopularListProps> = ({ ListHeaderComponent }) => {
 
   const theme = useTheme();
   const router = useRouter();
+  const t = useT();
+  const { showCatalogType } = useLayout();
   const flatListRef = useRef<FlatList>(null);
   const [showGoToTop, setShowGoToTop] = useState(false);
 
@@ -86,7 +90,12 @@ const PopularList: React.FC<PopularListProps> = ({ ListHeaderComponent }) => {
         showsVerticalScrollIndicator={false}
         data={movies}
         renderItem={({ item }: { item: Movie }) => (
-          <Poster path={item.poster_path} width={GRID_POSTER_WIDTH} onPress={() => handlePress(item.id)} />
+          <Poster
+            path={item.poster_path}
+            width={GRID_POSTER_WIDTH}
+            typeLabel={showCatalogType ? t("layout.typeFilm") : undefined}
+            onPress={() => handlePress(item.id)}
+          />
         )}
         keyExtractor={(item) => item.id.toString()}
         numColumns={GRID_COLUMNS}

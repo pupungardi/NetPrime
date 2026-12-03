@@ -10,7 +10,10 @@ import { artwork, radius, spacing, useTheme } from "@/constants/theme";
 import { useMovieContext } from "@/contexts/movieContext";
 import { isAbortError, tmdbGet } from "@/utils/api";
 import { useCountryName } from "@/utils/countries";
+import { isReleased } from "@/utils/dates";
 import { hideFromContinueWatching, useContinueWatching } from "@/utils/history";
+import { useT } from "@/utils/i18n";
+import { useLayout } from "@/utils/layout";
 import { flagEmoji, useRegion } from "@/utils/region";
 import { toggleWatchlist, useIsInWatchlist, useWatchlist } from "@/utils/watchlist";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
@@ -70,12 +73,15 @@ export function HomeTopBar() {
 export function HomeHero() {
   const theme = useTheme();
   const router = useRouter();
+  const { heroEnabled } = useLayout();
   const { series, loadingSeries } = useMovieContext();
   const show = series[0];
   const saved = useIsInWatchlist(show?.id ?? -1, "tv");
 
   const heroWidth = width - spacing.lg * 2;
   const heroHeight = Math.min(heroWidth * 1.35, height * 0.62);
+
+  if (!heroEnabled) return null;
 
   if (!show) {
     // Failure is reported once, by the Trending Shows row below
@@ -149,11 +155,13 @@ export function HomeHero() {
  */
 export function ContinueWatchingRow() {
   const router = useRouter();
+  const t = useT();
   const history = useContinueWatching();
+  const { continueWatchingEnabled, continueWatchingLimit, showCatalogType } = useLayout();
   // Card currently showing its Remove button (one at a time)
   const [removingId, setRemovingId] = useState<string | null>(null);
 
-  if (history.length === 0) return null;
+  if (!continueWatchingEnabled || history.length === 0) return null;
 
   function resume(item: any) {
     const params: Record<string, string> = {
@@ -173,7 +181,7 @@ export function ContinueWatchingRow() {
     <>
       <SectionHeader title="Continue Watching" onSeeAll={() => router.push("/watchHistory")} />
       <FlatList
-        data={history.slice(0, ROW_LIMIT)}
+        data={history.slice(0, continueWatchingLimit)}
         horizontal
         keyExtractor={(item, idx) => `${item.type}-${item.id ?? idx}`}
         extraData={removingId}
@@ -186,7 +194,14 @@ export function ContinueWatchingRow() {
             <Poster
               path={item.poster_path}
               title={title}
-              subtitle={item.type === "tv" ? `S${item.season ?? "-"} · E${item.episode ?? "-"}` : "Movie"}
+              subtitle={item.type === "tv" ? `S${item.season ?? "-"} · E${item.episode ?? "-"}` : t("layout.typeFilm")}
+              typeLabel={
+                showCatalogType
+                  ? item.type === "tv"
+                    ? t("layout.typeSeries")
+                    : t("layout.typeFilm")
+                  : undefined
+              }
               // While the Remove button shows, a tap on the card cancels instead of playing
               onPress={() => (isRemoving ? setRemovingId(null) : resume(item))}
               onLongPress={() => {
@@ -273,7 +288,9 @@ function PlayBadge() {
 /** Titles saved to My List; tapping one opens its details. Hidden when empty. */
 export function MyListRow() {
   const router = useRouter();
+  const t = useT();
   const items = useWatchlist();
+  const { showCatalogType } = useLayout();
 
   if (items.length === 0) return null;
 
@@ -289,6 +306,13 @@ export function MyListRow() {
         renderItem={({ item }) => (
           <Poster
             path={item.poster_path}
+            typeLabel={
+              showCatalogType
+                ? item.type === "tv"
+                  ? t("layout.typeSeries")
+                  : t("layout.typeFilm")
+                : undefined
+            }
             onPress={() =>
               router.push({
                 pathname: item.type === "tv" ? "/(player)/tvDetails" : "/(player)/details",
@@ -317,6 +341,8 @@ export function TmdbRow({
   type: "movie" | "tv";
 }) {
   const router = useRouter();
+  const t = useT();
+  const { hideUnreleased, showCatalogType } = useLayout();
   const [items, setItems] = useState<any[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
@@ -326,12 +352,21 @@ export function TmdbRow({
     setItems(null);
     setError(null);
     tmdbGet(path, controller.signal)
-      .then((data) => setItems((data.results ?? []).filter((i: any) => i.poster_path && !i.adult)))
+      .then((data) =>
+        setItems(
+          (data.results ?? []).filter(
+            (i: any) =>
+              i.poster_path &&
+              !i.adult &&
+              (!hideUnreleased || isReleased(i.release_date ?? i.first_air_date)),
+          ),
+        ),
+      )
       .catch((e) => {
         if (!isAbortError(e)) setError(e);
       });
     return () => controller.abort();
-  }, [path, attempt]);
+  }, [path, attempt, hideUnreleased]);
 
   if (items?.length === 0) return null;
 
@@ -352,6 +387,13 @@ export function TmdbRow({
           renderItem={({ item }) => (
             <Poster
               path={item.poster_path}
+              typeLabel={
+                showCatalogType
+                  ? type === "tv"
+                    ? t("layout.typeSeries")
+                    : t("layout.typeFilm")
+                  : undefined
+              }
               onPress={() =>
                 router.push({
                   pathname: type === "tv" ? "/(player)/tvDetails" : "/(player)/details",

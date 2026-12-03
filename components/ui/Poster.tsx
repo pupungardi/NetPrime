@@ -1,8 +1,9 @@
 import { ThemedText } from "@/components/ThemedText";
-import { poster, radius, spacing, useTheme } from "@/constants/theme";
+import { artwork, poster, radius, spacing, useTheme } from "@/constants/theme";
+import { posterUrl } from "@/utils/images";
+import { usePosterLayout } from "@/utils/layout";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { posterUrl } from "@/utils/images";
 import { Skeleton } from "./Skeleton";
 import React from "react";
 import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from "react-native";
@@ -14,10 +15,11 @@ import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from "react-native"
  */
 export function Poster({
   path,
-  width = poster.row.width,
+  width,
   title,
   subtitle,
   badge,
+  typeLabel,
   overlay,
   onPress,
   onLongPress,
@@ -29,6 +31,7 @@ export function Poster({
   title?: string;
   subtitle?: string;
   badge?: React.ReactNode;
+  typeLabel?: string;
   overlay?: React.ReactNode;
   onPress?: () => void;
   onLongPress?: () => void;
@@ -36,7 +39,9 @@ export function Poster({
   style?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
-  const height = width * poster.aspect;
+  const { posterWidth, posterRadius } = usePosterLayout();
+  const cardWidth = width ?? posterWidth;
+  const height = cardWidth * poster.aspect;
 
   return (
     <Pressable
@@ -46,13 +51,13 @@ export function Poster({
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityHint={accessibilityHint}
-      style={({ pressed }) => [{ width, opacity: pressed ? 0.75 : 1 }, style]}
+      style={({ pressed }) => [{ width: cardWidth, opacity: pressed ? 0.75 : 1 }, style]}
     >
       <View
         style={{
-          width,
+          width: cardWidth,
           height,
-          borderRadius: radius.md,
+          borderRadius: posterRadius,
           borderCurve: "continuous",
           overflow: "hidden",
           backgroundColor: theme.surface,
@@ -71,6 +76,23 @@ export function Poster({
         ) : (
           <MaterialIcons name="movie" size={28} color={theme.textTertiary} />
         )}
+        {typeLabel ? (
+          <View
+            style={{
+              position: "absolute",
+              left: spacing.sm,
+              top: spacing.sm,
+              paddingHorizontal: spacing.sm,
+              paddingVertical: 2,
+              borderRadius: radius.sm,
+              backgroundColor: artwork.badge,
+            }}
+          >
+            <ThemedText variant="caption" style={{ color: artwork.text, fontSize: 10 }}>
+              {typeLabel}
+            </ThemedText>
+          </View>
+        ) : null}
         {badge ? (
           <View style={{ position: "absolute", right: spacing.sm, bottom: spacing.sm }}>{badge}</View>
         ) : null}
@@ -91,8 +113,10 @@ export function Poster({
 }
 
 /** Pulsing 2:3 block shown while a row or grid is loading. */
-export function PosterPlaceholder({ width = poster.row.width }: { width?: number }) {
-  return <Skeleton width={width} height={width * poster.aspect} radius={radius.md} />;
+export function PosterPlaceholder({ width }: { width?: number }) {
+  const { posterWidth, posterRadius } = usePosterLayout();
+  const cardWidth = width ?? posterWidth;
+  return <Skeleton width={cardWidth} height={cardWidth * poster.aspect} radius={posterRadius} />;
 }
 
 /** Four pulsing posters for a loading horizontal row. */

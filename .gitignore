@@ -7,6 +7,8 @@ node_modules/
 .expo/
 dist/
 web-build/
+export-test/
+.export-test/
 expo-env.d.ts
 
 

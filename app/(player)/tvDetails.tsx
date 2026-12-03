@@ -3,7 +3,7 @@ import DetailsHero, { DetailsSkeleton } from "@/components/DetailsHero";
 import RatingStars from "@/components/RatingStars";
 import RecommendationsRow from "@/components/RecommendationsRow";
 import { ThemedText } from "@/components/ThemedText";
-import TrailerButton from "@/components/TrailerButton";
+import TrailerButton, { trailerKey } from "@/components/TrailerButton";
 import WatchlistButton from "@/components/WatchlistButton";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -22,6 +22,8 @@ import {
 import ReleaseNotice from "@/components/ReleaseNotice";
 import { formatDate, isReleased } from "@/utils/dates";
 import { addToWatchHistory } from "@/utils/history";
+import { useT } from "@/utils/i18n";
+import { useLayout } from "@/utils/layout";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
@@ -141,6 +143,9 @@ const TvDetails: React.FC = () => {
   // Season failures stay inline so the rest of the page remains usable
   const [seasonError, setSeasonError] = useState<unknown>(null);
   const [seasonAttempt, setSeasonAttempt] = useState(0);
+  const [activeTab, setActiveTab] = useState<"about" | "episodes">("about");
+  const t = useT();
+  const { detailTabLayout, overallRatings, shuffleEpisodes, episodeLayout } = useLayout();
 
   const colorScheme = useColorScheme();
   const theme = useTheme();
@@ -285,6 +290,16 @@ const TvDetails: React.FC = () => {
     ? `${seasonWatchedCount > 0 ? "Continue" : "Play"} S${nextUp.season_number} E${nextUp.episode_number}`
     : "Play";
 
+  const showAbout = detailTabLayout !== "tabs" || activeTab === "about";
+  const showEpisodes = detailTabLayout !== "tabs" || activeTab === "episodes";
+
+  // Shuffle plays a random aired episode of the selected season
+  const playRandomEpisode = () => {
+    if (airedEpisodes.length === 0) return;
+    const pick = airedEpisodes[Math.floor(Math.random() * airedEpisodes.length)];
+    handlePress(pick.episode_number);
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       {/* Hero artwork sits under the status bar */}
@@ -306,9 +321,27 @@ const TvDetails: React.FC = () => {
             details.vote_average ? `★ ${details.vote_average.toFixed(1)}` : null,
           ]}
           genres={details.genres?.map((g: Genre) => g.name).join(", ")}
+          trailerKey={trailerKey(details.videos?.results)}
         />
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.lg }}>
+          {detailTabLayout === "tabs" ? (
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <Chip
+                label={t("layout.tabAbout")}
+                selected={activeTab === "about"}
+                onPress={() => setActiveTab("about")}
+              />
+              <Chip
+                label={t("layout.tabEpisodes")}
+                selected={activeTab === "episodes"}
+                onPress={() => setActiveTab("episodes")}
+              />
+            </View>
+          ) : null}
+
+          {showAbout ? (
+            <>
           {!showReleased ? (
             <ReleaseNotice date={details.first_air_date} />
           ) : nextUp ? (
@@ -345,13 +378,49 @@ const TvDetails: React.FC = () => {
             <TrailerButton videos={details.videos?.results} />
           </View>
           {details.overview ? <ExpandableText text={details.overview} /> : null}
-          <RatingStars type="tv" id={details.id} />
+          {overallRatings ? <RatingStars type="tv" id={details.id} /> : null}
+            </>
+          ) : null}
         </View>
 
+        {showEpisodes ? (
+          <>
         {/* --- Seasons --- */}
         {details.seasons && details.seasons.length > 0 && (
           <>
-            <SectionHeader title="Episodes" />
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.md,
+                paddingHorizontal: spacing.lg,
+                marginTop: spacing.xl,
+                marginBottom: spacing.md,
+              }}
+            >
+              <ThemedText variant="section" style={{ flex: 1 }}>
+                {t("layout.tabEpisodes")}
+              </ThemedText>
+              {shuffleEpisodes && airedEpisodes.length > 0 ? (
+                <Pressable
+                  onPress={playRandomEpisode}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Play a random episode"
+                  style={({ pressed }) => ({
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing.xs,
+                    opacity: pressed ? 0.6 : 1,
+                  })}
+                >
+                  <MaterialIcons name="shuffle" size={20} color={theme.textSecondary} />
+                  <ThemedText variant="callout" tone="secondary">
+                    {t("layout.shuffleShort")}
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+            </View>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -424,24 +493,51 @@ const TvDetails: React.FC = () => {
               />
             ) : currentSeason ? (
               currentSeason.episodes.length > 0 ? (
-                currentSeason.episodes.map((episode) => (
-                  <EpisodeRow
-                    key={episode.id}
-                    episode={episode}
-                    isWatched={watched.has(
-                      episodeKey(episode.season_number, episode.episode_number),
-                    )}
-                    aired={isReleased(episode.air_date)}
-                    onPlay={() => handlePress(episode.episode_number)}
-                    onToggleWatched={() =>
-                      toggleEpisodeWatched(
-                        tvShowId!,
-                        episode.season_number,
-                        episode.episode_number,
-                      )
-                    }
-                  />
-                ))
+                episodeLayout === "cards" ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.md }}
+                  >
+                    {currentSeason.episodes.map((episode) => (
+                      <EpisodeCard
+                        key={episode.id}
+                        episode={episode}
+                        isWatched={watched.has(
+                          episodeKey(episode.season_number, episode.episode_number),
+                        )}
+                        aired={isReleased(episode.air_date)}
+                        onPlay={() => handlePress(episode.episode_number)}
+                        onToggleWatched={() =>
+                          toggleEpisodeWatched(
+                            tvShowId!,
+                            episode.season_number,
+                            episode.episode_number,
+                          )
+                        }
+                      />
+                    ))}
+                  </ScrollView>
+                ) : (
+                  currentSeason.episodes.map((episode) => (
+                    <EpisodeRow
+                      key={episode.id}
+                      episode={episode}
+                      isWatched={watched.has(
+                        episodeKey(episode.season_number, episode.episode_number),
+                      )}
+                      aired={isReleased(episode.air_date)}
+                      onPlay={() => handlePress(episode.episode_number)}
+                      onToggleWatched={() =>
+                        toggleEpisodeWatched(
+                          tvShowId!,
+                          episode.season_number,
+                          episode.episode_number,
+                        )
+                      }
+                    />
+                  ))
+                )
               ) : (
                 <ThemedText
                   variant="callout"
@@ -456,13 +552,19 @@ const TvDetails: React.FC = () => {
             )}
           </View>
         )}
+          </>
+        ) : null}
 
-        <CastRow cast={details.credits?.cast} crew={details.created_by} crewLabel="Created by" />
-        <RecommendationsRow
-          type="tv"
-          recommendations={details.recommendations?.results}
-          similar={details.similar?.results}
-        />
+        {showAbout ? (
+          <>
+            <CastRow cast={details.credits?.cast} crew={details.created_by} crewLabel="Created by" />
+            <RecommendationsRow
+              type="tv"
+              recommendations={details.recommendations?.results}
+              similar={details.similar?.results}
+            />
+          </>
+        ) : null}
 
         <ThemedText
           variant="caption"
@@ -493,6 +595,7 @@ function EpisodeRow({
   onToggleWatched: () => void;
 }) {
   const theme = useTheme();
+  const { blurUnwatched } = useLayout();
   const meta = aired
     ? [
         episode.runtime ? `${episode.runtime}m` : null,
@@ -542,6 +645,7 @@ function EpisodeRow({
               contentFit="cover"
               cachePolicy="memory-disk"
               transition={200}
+              blurRadius={blurUnwatched && !isWatched ? 16 : 0}
             />
           )}
           {aired ? (
@@ -592,6 +696,120 @@ function EpisodeRow({
           {episode.overview}
         </ThemedText>
       ) : null}
+    </Pressable>
+  );
+}
+
+const CARD_WIDTH = 210;
+
+/** Horizontal episode card used when "Kartu Episode" is set to cards. */
+function EpisodeCard({
+  episode,
+  isWatched,
+  aired,
+  onPlay,
+  onToggleWatched,
+}: {
+  episode: Episode;
+  isWatched: boolean;
+  aired: boolean;
+  onPlay: () => void;
+  onToggleWatched: () => void;
+}) {
+  const theme = useTheme();
+  const { blurUnwatched } = useLayout();
+  const meta = aired
+    ? [
+        episode.runtime ? `${episode.runtime}m` : null,
+        episode.air_date ? formatDate(episode.air_date) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : episode.air_date
+      ? `Airs ${formatDate(episode.air_date)}`
+      : "Air date not announced";
+
+  return (
+    <Pressable
+      onPress={onPlay}
+      disabled={!aired}
+      accessibilityRole="button"
+      accessibilityLabel={
+        aired
+          ? `Play episode ${episode.episode_number}, ${episode.name}`
+          : `Episode ${episode.episode_number}, ${episode.name}. ${meta}`
+      }
+      style={({ pressed }) => ({
+        width: CARD_WIDTH,
+        gap: spacing.sm,
+        opacity: !aired ? 0.5 : pressed ? 0.7 : 1,
+      })}
+    >
+      <View
+        style={{
+          width: CARD_WIDTH,
+          height: CARD_WIDTH * 0.5625,
+          borderRadius: radius.md,
+          borderCurve: "continuous",
+          overflow: "hidden",
+          backgroundColor: theme.surface,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        {episode.still_path ? (
+          <Image
+            source={{ uri: `https://image.tmdb.org/t/p/w300${episode.still_path}` }}
+            style={{ position: "absolute", width: "100%", height: "100%" }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            transition={200}
+            blurRadius={blurUnwatched && !isWatched ? 16 : 0}
+          />
+        ) : null}
+        {aired ? (
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: radius.full,
+              backgroundColor: artwork.badge,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <MaterialIcons name="play-arrow" size={22} color={artwork.text} />
+          </View>
+        ) : (
+          !episode.still_path && (
+            <MaterialIcons name="event" size={22} color={theme.textTertiary} />
+          )
+        )}
+        {aired ? (
+          <Pressable
+            hitSlop={8}
+            onPress={onToggleWatched}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: isWatched }}
+            accessibilityLabel={`Mark episode ${episode.episode_number} as ${isWatched ? "unwatched" : "watched"}`}
+            style={{ position: "absolute", top: spacing.sm, right: spacing.sm }}
+          >
+            <MaterialIcons
+              name={isWatched ? "check-circle" : "radio-button-unchecked"}
+              size={22}
+              color={artwork.text}
+            />
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={{ gap: 2 }}>
+        <ThemedText variant="headline" numberOfLines={1}>
+          {episode.episode_number}. {episode.name}
+        </ThemedText>
+        <ThemedText variant="caption" tone="secondary" numberOfLines={1}>
+          {meta}
+        </ThemedText>
+      </View>
     </Pressable>
   );
 }

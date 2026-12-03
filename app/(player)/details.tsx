@@ -3,15 +3,18 @@ import DetailsHero, { DetailsSkeleton } from "@/components/DetailsHero";
 import RatingStars from "@/components/RatingStars";
 import RecommendationsRow from "@/components/RecommendationsRow";
 import ReleaseNotice from "@/components/ReleaseNotice";
-import TrailerButton from "@/components/TrailerButton";
+import TrailerButton, { trailerKey } from "@/components/TrailerButton";
 import WatchlistButton from "@/components/WatchlistButton";
 import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { ExpandableText } from "@/components/ui/ExpandableText";
 import { spacing, useTheme } from "@/constants/theme";
 import { tmdbGet } from "@/utils/api";
 import { isReleased } from "@/utils/dates";
 import { addToWatchHistory } from "@/utils/history";
+import { useT } from "@/utils/i18n";
+import { useLayout } from "@/utils/layout";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
@@ -30,6 +33,9 @@ const Details: React.FC = () => {
   const [details, setDetails] = useState<any>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
+  const [activeTab, setActiveTab] = useState<"about" | "recommendations">("about");
+  const t = useT();
+  const { detailTabLayout, overallRatings } = useLayout();
 
   const navigation = useNavigation();
 
@@ -80,6 +86,7 @@ const Details: React.FC = () => {
 
   // Upcoming, in production or delayed titles have nothing to stream yet
   const released = details.status === "Released" && isReleased(details.release_date);
+  const showAbout = detailTabLayout !== "tabs" || activeTab === "about";
 
   const handlePress = () => {
     void addToWatchHistory({
@@ -119,39 +126,63 @@ const Details: React.FC = () => {
             details.vote_average ? `★ ${details.vote_average.toFixed(1)}` : null,
           ]}
           genres={details.genres?.map((g: any) => g.name).join(", ")}
+          trailerKey={trailerKey(details.videos?.results)}
         />
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.lg }}>
-          {released ? (
-            <Button title="Play" icon="play-arrow" onPress={handlePress} />
-          ) : (
-            <ReleaseNotice date={details.release_date} />
-          )}
-          <View style={{ flexDirection: "row", gap: spacing.xl }}>
-            <WatchlistButton
-              item={{
-                id: details.id,
-                type: "movie",
-                title: details.title,
-                poster_path: details.poster_path,
-              }}
-            />
-            <TrailerButton videos={details.videos?.results} />
-          </View>
-          {details.overview ? <ExpandableText text={details.overview} /> : null}
-          <RatingStars type="movie" id={details.id} />
+          {detailTabLayout === "tabs" ? (
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <Chip
+                label={t("layout.tabAbout")}
+                selected={activeTab === "about"}
+                onPress={() => setActiveTab("about")}
+              />
+              <Chip
+                label={t("layout.tabRecommendations")}
+                selected={activeTab === "recommendations"}
+                onPress={() => setActiveTab("recommendations")}
+              />
+            </View>
+          ) : null}
+
+          {showAbout ? (
+            <>
+              {released ? (
+                <Button title="Play" icon="play-arrow" onPress={handlePress} />
+              ) : (
+                <ReleaseNotice date={details.release_date} />
+              )}
+              <View style={{ flexDirection: "row", gap: spacing.xl }}>
+                <WatchlistButton
+                  item={{
+                    id: details.id,
+                    type: "movie",
+                    title: details.title,
+                    poster_path: details.poster_path,
+                  }}
+                />
+                <TrailerButton videos={details.videos?.results} />
+              </View>
+              {details.overview ? <ExpandableText text={details.overview} /> : null}
+              {overallRatings ? <RatingStars type="movie" id={details.id} /> : null}
+            </>
+          ) : null}
         </View>
 
-        <CastRow
-          cast={details.credits?.cast}
-          crew={details.credits?.crew?.filter((c: any) => c.job === "Director")}
-          crewLabel="Directed by"
-        />
-        <RecommendationsRow
-          type="movie"
-          recommendations={details.recommendations?.results}
-          similar={details.similar?.results}
-        />
+        {showAbout ? (
+          <CastRow
+            cast={details.credits?.cast}
+            crew={details.credits?.crew?.filter((c: any) => c.job === "Director")}
+            crewLabel="Directed by"
+          />
+        ) : null}
+        {detailTabLayout !== "tabs" || activeTab === "recommendations" ? (
+          <RecommendationsRow
+            type="movie"
+            recommendations={details.recommendations?.results}
+            similar={details.similar?.results}
+          />
+        ) : null}
       </ScrollView>
     </View>
   );

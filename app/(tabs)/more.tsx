@@ -172,6 +172,12 @@ export default function MoreScreen() {
 
           <ListGroup title={t("more.preferences")}>
             <ListRow
+              icon="dashboard"
+              label={t("more.layout")}
+              subtitle={t("more.layoutDesc")}
+              onPress={() => router.push("/layout-settings" as never)}
+            />
+            <ListRow
               icon="palette"
               label={t("more.appearance")}
               value={`${t(`theme.${accentId}`)}`}
