@@ -1,0 +1,97 @@
+name: Sync upstream
+
+# Keeps this fork in step with roshang1t/NetPrime and publishes a new release
+# here, so the in-app updater (which points at this repo) serves the newest build.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📦 Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 🔧 Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: 🔀 Merge upstream
+        id: merge
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/roshang1t/NetPrime.git
+          git fetch --no-tags upstream master
+
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "Already up to date with upstream."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Conflicts are left unresolved on purpose: the job fails, nothing is
+          # published, and the fork's own changes stay intact until a human
+          # (or an agent) resolves the merge.
+          git merge --no-edit upstream/master
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: 🏷️ Publish new version
+        id: publish
+        if: steps.merge.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git fetch --tags --force origin >/dev/null 2>&1 || true
+          VERSION=$(node -p "require('./app.json').expo.version")
+          TAG="v$VERSION"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists here; pushing the merge only."
+            echo "tagged=false" >> "$GITHUB_OUTPUT"
+            git push origin HEAD:main
+            exit 0
+          fi
+
+          # Android only installs an update over an existing app when versionCode
+          # is higher, so bump it together with versionName.
+          PREV_TAG=$(git tag --list 'v*' --sort=-v:refname | head -n1 || true)
+          PREV_CODE=0
+          if [ -n "$PREV_TAG" ]; then
+            PREV_CODE=$(git show "$PREV_TAG:android/app/build.gradle" \
+              | grep -m1 -o 'versionCode [0-9]*' | grep -o '[0-9]*' || echo 0)
+          fi
+          CUR_CODE=$(grep -m1 -o 'versionCode [0-9]*' android/app/build.gradle | grep -o '[0-9]*')
+          if [ "${CUR_CODE:-0}" -le "${PREV_CODE:-0}" ]; then
+            NEW_CODE=$((PREV_CODE + 1))
+            sed -i -E "s/versionCode [0-9]+/versionCode $NEW_CODE/" android/app/build.gradle
+            sed -i -E "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" android/app/build.gradle
+            git add android/app/build.gradle
+            git commit -m "chore: release $VERSION (versionCode $NEW_CODE)"
+          fi
+
+          git push origin HEAD:main
+          git tag -a "$TAG" -m "NetPrime $TAG"
+          git push origin "$TAG"
+          echo "tagged=true" >> "$GITHUB_OUTPUT"
+
+      - name: 🚀 Trigger release build
+        # Pushes made with GITHUB_TOKEN don't start other workflows, so the tag
+        # created above is built explicitly from its tag ref.
+        if: steps.publish.outputs.tagged == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run main.yml --ref "${{ steps.publish.outputs.tag }}"
