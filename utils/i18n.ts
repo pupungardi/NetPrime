@@ -68,6 +68,15 @@ const en: Record<string, string> = {
 
   "more.layout": "Layout",
   "more.layoutDesc": "Home, cards, details, streams, and navigation",
+  "more.addons": "Addons",
+  "more.player": "Player",
+  "more.playerDesc": "Auto plays natively when a Stremio addon with streams is on, and uses web providers otherwise.",
+  "more.stremio": "Stremio addons",
+  "more.stremioOn": "{count} on",
+  "more.stremioOff": "None added",
+  "player.auto": "Auto",
+  "player.native": "Native player",
+  "player.web": "Web providers",
 
   "layout.title": "Layout",
   "layout.homeSection": "BERANDA",
@@ -219,6 +228,15 @@ const id: Record<string, string> = {
 
   "more.layout": "Tata Letak",
   "more.layoutDesc": "Beranda, kartu, detail, aliran, dan navigasi",
+  "more.addons": "Addon",
+  "more.player": "Pemutar",
+  "more.playerDesc": "Auto memakai pemutar native saat addon Stremio dengan stream aktif, dan penyedia web jika tidak.",
+  "more.stremio": "Addon Stremio",
+  "more.stremioOn": "{count} aktif",
+  "more.stremioOff": "Belum ada",
+  "player.auto": "Otomatis",
+  "player.native": "Pemutar native",
+  "player.web": "Penyedia web",
 
   "layout.title": "Tata Letak",
   "layout.homeSection": "BERANDA",

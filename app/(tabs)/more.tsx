@@ -16,7 +16,9 @@ import {
 } from "@/utils/checkGithubRelease";
 import { useCountryName } from "@/utils/countries";
 import { clearAppCache, clearWatchHistory } from "@/utils/history";
+import { PlayerMode, setPlayerMode, usePlayerMode } from "@/utils/playerSettings";
 import { flagEmoji, useRegion } from "@/utils/region";
+import { useStremioAddons } from "@/utils/stremio";
 import { getTmdbSession, loginWithTmdb, logoutTmdb } from "@/utils/tmdbAccount";
 import { clearTmdbPending, connectTmdbSync, syncWithTmdb } from "@/utils/tmdbSync";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -32,6 +34,8 @@ export default function MoreScreen() {
   const [tmdbBusy, setTmdbBusy] = useState(false);
   const [regionOpen, setRegionOpen] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const stremioAddons = useStremioAddons();
+  const playerMode = usePlayerMode();
   const region = useRegion();
   const countryName = useCountryName(region);
   const t = useT();
@@ -108,6 +112,25 @@ export default function MoreScreen() {
         },
       },
     ]);
+  }
+
+  function playerLabel(mode: PlayerMode) {
+    return t(`player.${mode}`);
+  }
+
+  function handlePlayerMode() {
+    const pick = (mode: PlayerMode) => ({
+      text:
+        mode === playerMode
+          ? `${playerLabel(mode)} ✓`
+          : playerLabel(mode),
+      onPress: () => setPlayerMode(mode),
+    });
+    Alert.alert(t("more.player"), t("more.playerDesc"), [
+      pick("auto"),
+      pick("native"),
+      pick("web"),
+    ], { cancelable: true });
   }
 
   async function handleClearCache() {
@@ -188,6 +211,27 @@ export default function MoreScreen() {
               label={t("more.region")}
               value={`${flagEmoji(region)} ${countryName}`}
               onPress={() => setRegionOpen(true)}
+            />
+          </ListGroup>
+
+          <ListGroup title={t("more.addons")}>
+            <ListRow
+              icon="smart-display"
+              label={t("more.player")}
+              value={playerLabel(playerMode)}
+              onPress={handlePlayerMode}
+            />
+            <ListRow
+              icon="extension"
+              label={t("more.stremio")}
+              value={
+                stremioAddons.length
+                  ? t("more.stremioOn", {
+                      count: stremioAddons.filter((a) => a.enabled).length,
+                    })
+                  : t("more.stremioOff")
+              }
+              onPress={() => router.push("/stremioAddons" as never)}
             />
           </ListGroup>
 

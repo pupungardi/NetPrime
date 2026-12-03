@@ -2,7 +2,7 @@
   "expo": {
     "name": "NetPrime",
     "slug": "NetPrime",
-    "version": "3.2.0",
+    "version": "3.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "netprime",
@@ -35,7 +35,8 @@
           "backgroundColor": "#000000"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true

@@ -7,6 +7,7 @@ import {
 } from "@/components/homeRows";
 import MovieList from "@/components/movieList";
 import PopularList from "@/components/popularList";
+import { StremioRows } from "@/components/stremioRows";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { useTheme } from "@/constants/theme";
 import { useCountryName } from "@/utils/countries";
@@ -41,6 +42,7 @@ export default React.memo(function HomePage() {
             <HomeHero />
             <ContinueWatchingRow />
             <MyListRow />
+            <StremioRows />
             <SectionHeader title="Trending Shows" onSeeAll={() => router.push("/trendingShows")} />
             <MovieList />
             {/* TMDB's trending endpoints are worldwide only, so regional rows use

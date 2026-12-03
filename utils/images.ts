@@ -4,6 +4,8 @@ import { Image } from "expo-image";
 const POSTER_SIZE = "w342";
 
 export function posterUrl(path: string): string {
+    // Stremio addons give full URLs; TMDB gives paths
+    if (path.startsWith("https://")) return path;
     return `https://image.tmdb.org/t/p/${POSTER_SIZE}${path}`;
 }
 

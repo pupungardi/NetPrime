@@ -38,15 +38,16 @@ export default function DetailsHero({
   const insets = useSafeAreaInsets();
   const { detailBackground, heroTrailer } = useLayout();
   // Portrait poster fills a tall hero better than a stretched landscape still
+  const toUri = (p: string) => (p.startsWith("https://") ? p : `https://image.tmdb.org/t/p/w780${p}`);
   const preferred = detailBackground === "backdrop" ? backdropPath : posterPath;
   const fallback = detailBackground === "backdrop" ? posterPath : backdropPath;
   const uri =
     detailBackground === "solid"
       ? null
       : preferred
-        ? `https://image.tmdb.org/t/p/w780${preferred}`
+        ? toUri(preferred)
         : fallback
-          ? `https://image.tmdb.org/t/p/w780${fallback}`
+          ? toUri(fallback)
           : null;
 
   return (

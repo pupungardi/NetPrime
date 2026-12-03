@@ -5,9 +5,11 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { IconButton } from "@/components/ui/IconButton";
 import { Colors, radius, spacing, useTheme } from "@/constants/theme";
 import { fetchJson } from "@/utils/api";
+import { usePlayerMode } from "@/utils/playerSettings";
+import { hasStreamAddons, useStremioAddons } from "@/utils/stremio";
 import { Ionicons } from "@expo/vector-icons";
 import { useKeepAwake } from "expo-keep-awake";
-import { useGlobalSearchParams, useNavigation, useRouter } from "expo-router";
+import { Redirect, useGlobalSearchParams, useNavigation, useRouter } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useState } from "react";
@@ -38,7 +40,7 @@ interface Provider {
   allowedDomain: string;
 }
 
-export const Player: React.FC = () => {
+const WebPlayer: React.FC = () => {
   useKeepAwake();
   // Ensure these params are converted to string if they might be arrays or undefined
   const { id, type, season, ep } = useGlobalSearchParams<{
@@ -427,4 +429,27 @@ const styles = StyleSheet.create({
   },
 });
 
-export default Player;
+/**
+ * Every Play button lands here. When Stremio addons can supply streams (or the
+ * user chose the native player), hand over to the source picker and native
+ * player; otherwise, or when `web=1`, show the original web providers.
+ */
+export default function PlayerEntry() {
+  const { id, type, season, ep, title, poster_path, web } = useGlobalSearchParams<{
+    id: string;
+    type: string;
+    season?: string;
+    ep?: string;
+    title?: string;
+    poster_path?: string;
+    web?: string;
+  }>();
+  const mode = usePlayerMode();
+  const addons = useStremioAddons();
+  const native = web !== "1" && (mode === "native" || (mode === "auto" && hasStreamAddons(addons)));
+
+  if (native) {
+    return <Redirect href={{ pathname: "/(player)/streams", params: { id, type, season, ep, title, poster_path } }} />;
+  }
+  return <WebPlayer />;
+}
